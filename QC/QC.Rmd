@@ -1,0 +1,100 @@
+---
+title: "Raw read quality control"
+author: "Mengxin Gong"
+date: "2026-12-18"
+output: html_document
+---
+
+This guide shows how to check six single-end RNA-seq files on KCL CREATE. FastQC checks each sample.
+MultiQC combines the results.
+These steps leave the raw reads unchanged.
+
+Run the commands manually in the terminals indicated below.
+Knitting this document only displays the commands.
+
+# 1. Log in to the HPC cluster
+
+```{bash, eval=FALSE}
+ssh Create #Connect using the configured SSH alias
+pwd #Check the location where we are
+```
+
+# 2. Access and check the raw data
+
+On the login node, open the group project directory.
+Check that the six FASTQ files are present (SRR1166442 to SRR1166447).
+
+```{bash, eval=FALSE}
+#Move to the group directory fold
+cd /scratch/grp/msc_appbio/cloud_computing_group_17/
+#List all files and directories
+ls -al
+#List the files in the 'fastq' directory
+ls -lh fastq/ #There are 6 original FASTQ files from article
+```
+
+# 3. Request a compute node
+
+Run this command on the login node.
+Wait for the interactive shell to start.
+
+```{bash, eval=FALSE}
+#Request an interactive compute shell
+srun -p msc_appbio --time=03:00:00 --cpus-per-task=4 --mem=8G --pty /bin/bash
+#Move to compute shell
+cd /scratch/grp/msc_appbio/cloud_computing_group_17/
+ls -al
+#Create the QC directory
+mkdir -p qc/fastqc
+mkdir -p qc/multiqc
+#Check the directory content
+ls -lh
+```
+
+# 4. Load FastQC and MultiQC
+
+```{bash, eval=FALSE}
+#Check whether FastQC and MultiQC are installed on the HPC
+module avail fastqc     # fastqc/0.12.1
+module avail multiqc.   # py-multiqc/1.28
+#Load FastQC and MultiQC
+module load fastqc/0.12.1
+module load py-multiqc/1.28
+#Check the version
+fastqc --version     # FastQC v0.12.1
+multiqc --version    # multiqc, version 1.28
+```
+
+# 5. Run FastQC
+
+```{bash, eval=FALSE}
+#Run FastQC on all 6 samples
+fastqc -t 4 -o qc/fastqc/ fastq/*.fastq.gz    # Use four threads to check all .fastq.gz files in fastq/.
+#Check the result
+ls -lh qc/fastqc/ #12 result files(6.html + 6 .zip)
+```
+
+# 6. Run MultiQC
+
+```{bash, eval=FALSE}
+#Run MultiQC to conmbine the FastQC results
+multiqc qc/fastqc/ -o qc/multiqc/
+#Check the result
+ls -lh qc/multiqc/ #multiqc_report.html + multiqc_data/
+```
+
+multiqc_report.html: Summary report for all six samples
+multiqc_data/: Directory containing the summary data files
+
+# 7. Download results
+
+Open a new terminal on your Mac.
+Download the entire QC directory and open the report in your browser.
+
+```{bash, eval=FALSE}
+#download the 'qc' fold from HPC 
+scp -r Create:/scratch/grp/msc_appbio/cloud_computing_group_17/qc ~/Downloads/
+```
+
+Check that all six sample IDs appear in the report.
+Compare base quality, sequence duplication and adapter content across samples.
