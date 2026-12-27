@@ -1,0 +1,2 @@
+run_accession	study_accession	sample_accession	experiment_accession	tax_id	scientific_name	fastq_ftp	submitted_ftp	bam_ftp
+SRR1166447	PRJNA237759	SAMN02639517	SRX468703	4932	Saccharomyces cerevisiae	ftp.sra.ebi.ac.uk/vol1/fastq/SRR116/007/SRR1166447/SRR1166447.fastq.gz		
