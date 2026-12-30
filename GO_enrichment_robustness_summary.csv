@@ -1,0 +1,7 @@
+"ontology","regulation","eligible_GO_terms","original_significant","robust_significant","significance_lost","percentage_retained"
+"BP","Downregulated",582,15,12,3,80
+"BP","Upregulated",582,24,21,3,87.5
+"CC","Downregulated",208,5,3,2,60
+"CC","Upregulated",208,10,7,3,70
+"MF","Downregulated",249,7,7,0,100
+"MF","Upregulated",249,13,13,0,100

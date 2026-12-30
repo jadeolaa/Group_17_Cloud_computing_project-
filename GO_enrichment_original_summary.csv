@@ -1,0 +1,7 @@
+"ontology","regulation","background_genes","foreground_genes","returned_GO_terms","significant_GO_terms","non_significant_GO_terms","percentage_significant"
+"BP","Downregulated",5790,263,168,15,153,8.93
+"BP","Upregulated",5790,288,185,24,161,12.97
+"CC","Downregulated",5803,266,62,5,57,8.06
+"CC","Upregulated",5803,288,82,10,72,12.2
+"MF","Downregulated",5797,265,96,7,89,7.29
+"MF","Upregulated",5797,288,119,13,106,10.92

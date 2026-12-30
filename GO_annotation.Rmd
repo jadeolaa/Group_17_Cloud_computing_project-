@@ -1,0 +1,251 @@
+---
+title: "Gene Ontology annotation of Saccharomyces cerevisiae"
+subtitle: "Group 17 · Paper 8 · GSE54825 · Cellobiose versus glucose"
+output:
+  html_document:
+    toc: true
+    toc_depth: 2
+    code_folding: show
+    theme: readable
+---
+
+## Aim and project layout
+
+We mapped the genes tested by DESeq2 to Gene Ontology (GO) terms and measured
+annotation coverage in each direction of differential expression. Ensembl Fungi
+BioMart supplied the gene–term associations. GO.db supplied consistent term
+names and ontology labels. The workflow ends before enrichment testing.
+
+Save this notebook in **Group_17_Cloud_Computing**, alongside
+`differential_expression/` and `go_enrichment/`. Knit from RStudio with
+`dplyr`, `httr2`, `AnnotationDbi`, `GO.db`, `knitr` and `rmarkdown` installed.
+The original run used R 4.6.2, Ensembl Fungi release 63 (R64-1-1) and GO.db
+3.24.0. Keep the original raw CSV to reproduce that BioMart snapshot offline.
+A fresh query uses the live service, whose annotations may change.
+
+```{r setup, message=FALSE}
+knitr::opts_chunk$set(echo = TRUE, collapse = TRUE, comment = "#>")
+library(dplyr)
+library(httr2)
+library(GO.db)
+
+# Reuse the saved raw associations to avoid repeating 61 network requests.
+# Set TRUE only when deliberately collecting a new BioMart snapshot.
+refresh_biomart <- FALSE
+raw_file <- "go_enrichment/Ensembl_GO_mapping_raw.csv"
+
+# Keep the group's original exports intact when knitting the notebook again.
+out_dir <- "go_enrichment/reproduced"
+dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+```
+
+## 1. Read the three differential expression tables
+
+```{r inputs}
+read_de <- function(filename) {
+  x <- read.csv(file.path("differential_expression", filename))
+  stopifnot("gene" %in% names(x), !anyNA(x$gene),
+            all(nzchar(trimws(x$gene))), !anyDuplicated(x$gene))
+  x
+}
+
+all_results <- read_de("all_DESeq2_results.csv")
+up_genes    <- read_de("upregulated_genes.csv")
+down_genes  <- read_de("downregulated_genes.csv")
+
+# Check the actual gene lists against the group's significance criteria.
+# Matching the counts alone would not detect different genes in the lists.
+stopifnot(
+  setequal(up_genes$gene, with(all_results,
+    gene[which(padj <= 0.001 & log2FoldChange >= 1)])),
+  setequal(down_genes$gene, with(all_results,
+    gene[which(padj <= 0.001 & log2FoldChange <= -1)]))
+)
+
+# Include every tested gene so later analyses can define a background
+# for each ontology using the same mapping as the significant genes.
+gene_ids <- unique(all_results$gene)
+```
+
+## 2. Retrieve gene–GO associations from Ensembl BioMart
+
+The query requests one row per distinct combination of gene, GO identifier,
+term name and ontology. A gene can have several GO terms, so the mapping
+stays separate from the one-row-per-gene expression tables.
+
+```{r biomart-function}
+go_attributes <- c("ensembl_gene_id", "go_id", "name_1006", "namespace_1003")
+
+biomart_get <- function(genes, attributes) {
+  # Use the Ensembl Fungi yeast dataset and the systematic IDs in the CSVs.
+  fields <- paste0('<Attribute name="', attributes, '"/>', collapse = "")
+  query <- paste0(
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<!DOCTYPE Query>',
+    '<Query virtualSchemaName="fungi_mart" formatter="TSV" ',
+    'header="0" uniqueRows="1" count="" datasetConfigVersion="0.6">',
+    '<Dataset name="scerevisiae_eg_gene" interface="default">',
+    '<Filter name="ensembl_gene_id" value="', paste(genes, collapse = ","), '"/>',
+    fields, '</Dataset></Query>'
+  )
+
+  response <- request("https://fungi.ensembl.org/biomart/martservice") |>
+    req_url_query(query = query) |>
+    req_method("GET") |>
+    req_retry(max_tries = 3) |>
+    req_perform()
+
+  # BioMart can return a text error even when the HTTP request succeeds.
+  result <- resp_body_string(response)
+  if (!nzchar(trimws(result)) ||
+      grepl("Query ERROR|BioMart::Exception|<html", result, ignore.case = TRUE)) {
+    stop("Empty or invalid BioMart response. Check the current batch.")
+  }
+  x <- read.delim(text = result, header = FALSE, sep = "\t",
+                  quote = "", comment.char = "", colClasses = "character")
+  stopifnot(ncol(x) == length(attributes))
+  names(x) <- attributes
+  stopifnot(all(x$ensembl_gene_id %in% genes))
+  x
+}
+```
+
+```{r retrieve, message=FALSE}
+# HTTP GET places the XML and gene IDs in the URL. We chose 100 genes
+# per request to keep URLs short and reduce the risk of length errors.
+# For 6,030 genes this gave 61 batches: 60 x 100 and a final 30.
+batch_size <- 100L
+gene_batches <- split(gene_ids, ceiling(seq_along(gene_ids) / batch_size))
+use_saved <- file.exists(raw_file) && !refresh_biomart
+
+if (use_saved) {
+  gomap_raw <- read.csv(raw_file, colClasses = "character")
+} else {
+  go_batches <- vector("list", length(gene_batches))
+  for (i in seq_along(gene_batches)) {
+    message("GO batch ", i, " of ", length(gene_batches))
+    # Pause between requests to limit load on the public service.
+    if (i > 1L) Sys.sleep(1)
+    go_batches[[i]] <- biomart_get(gene_batches[[i]], go_attributes)
+  }
+  gomap_raw <- dplyr::bind_rows(go_batches)
+}
+
+stopifnot(all(go_attributes %in% names(gomap_raw)), nrow(gomap_raw) > 0,
+          all(gomap_raw$ensembl_gene_id %in% gene_ids))
+# Save the raw data before cleaning. Preserve the original on refresh.
+write.csv(gomap_raw, file.path(out_dir, basename(raw_file)), row.names = FALSE)
+if (!file.exists(raw_file)) write.csv(gomap_raw, raw_file, row.names = FALSE)
+```
+
+**Source for this run:** `r if (use_saved) "Saved BioMart CSV" else "Live BioMart query"`.
+The input contained `r length(gene_ids)` genes, corresponding to
+`r length(gene_batches)` batches. BioMart returned
+`r dplyr::n_distinct(gomap_raw$ensembl_gene_id)` distinct gene identifiers.
+
+## 3. Validate GO terms and retain an exclusion record
+
+```{r validate}
+# Missing labels and the placeholder namespace "go" can occur even when
+# the GO ID is usable. Validate IDs before deciding which rows to exclude.
+valid_ontologies <- c("biological_process", "cellular_component",
+                      "molecular_function")
+problem <- !gomap_raw$namespace_1003 %in% valid_ontologies
+missing_id <- is.na(gomap_raw$go_id) | trimws(gomap_raw$go_id) == ""
+all_go_ids <- unique(gomap_raw$go_id[!missing_id])
+
+# One lookup standardises all definitions and recovers missing labels.
+# GO.db supplies definitions only. It adds no new gene–GO associations.
+valid_go_ids <- AnnotationDbi::keys(GO.db, keytype = "GOID")
+recognised_go_ids <- intersect(all_go_ids, valid_go_ids)
+unrecognised_go_ids <- setdiff(all_go_ids, valid_go_ids)
+go_reference <- AnnotationDbi::select(
+  GO.db, keys = recognised_go_ids, columns = c("TERM", "ONTOLOGY"),
+  keytype = "GOID"
+)
+stopifnot(!anyDuplicated(go_reference$GOID), !anyNA(go_reference),
+          all(nzchar(go_reference$TERM)),
+          all(go_reference$ONTOLOGY %in% c("BP", "CC", "MF")))
+
+# Preserve records with missing or unmatched IDs for review. A mismatch
+# can reflect different database releases and does not prove obsolescence.
+matched <- gomap_raw$go_id %in% go_reference$GOID
+excluded_go <- gomap_raw[!matched, ]
+
+# Retain one copy of each observed gene–term pair. No additional ancestor
+# terms are propagated. Extra columns from BioMart stay in the raw export.
+gomap_clean <- gomap_raw |>
+  dplyr::select(ensembl_gene_id, go_id) |>
+  dplyr::inner_join(go_reference, by = c("go_id" = "GOID")) |>
+  dplyr::rename(gene = ensembl_gene_id, go_term = TERM, ontology = ONTOLOGY) |>
+  dplyr::distinct()
+
+duplicates <- sum(matched) - nrow(gomap_clean)
+stopifnot(!anyNA(gomap_clean), !anyDuplicated(gomap_clean[c("gene", "go_id")]),
+          nrow(gomap_clean) + nrow(excluded_go) + duplicates == nrow(gomap_raw))
+
+audit <- data.frame(
+  Measure = c("Raw records", "Records with missing or non-standard ontology",
+              "Of these, records with a recognised GO ID", "Missing GO ID",
+              "Unrecognised non-empty GO ID", "Repeated matched pairs removed",
+              "Retained gene–GO pairs", "Distinct retained GO terms"),
+  Count = c(nrow(gomap_raw), sum(problem), sum(problem & matched),
+            sum(missing_id), sum(!missing_id & !matched), duplicates,
+            nrow(gomap_clean), nrow(go_reference))
+)
+knitr::kable(audit, format.args = list(big.mark = ","))
+```
+
+## 4. Measure annotation coverage
+
+A gene contributes once to each ontology in which it has a retained term.
+The same gene may appear in multiple ontologies, so the overall count uses
+the union of annotated genes.
+
+```{r coverage}
+go_annotated_genes <- unique(gomap_clean$gene)
+groups <- list(All = gene_ids, Upregulated = up_genes$gene,
+               Downregulated = down_genes$gene)
+total <- lengths(groups)
+covered <- vapply(groups, function(ids) sum(ids %in% go_annotated_genes),
+                  integer(1))
+coverage <- data.frame(Group = names(groups), Tested = total, Annotated = covered,
+                       Unannotated = total - covered,
+                       Coverage = sprintf("%.2f%%", 100 * covered / total))
+knitr::kable(coverage, row.names = FALSE)
+
+go_coverage <- gomap_clean |>
+  dplyr::group_by(ontology) |>
+  dplyr::summarise(
+    unique_GO_terms = dplyr::n_distinct(go_id),
+    background_genes = dplyr::n_distinct(gene),
+    upregulated_genes = dplyr::n_distinct(gene[gene %in% up_genes$gene]),
+    downregulated_genes = dplyr::n_distinct(gene[gene %in% down_genes$gene]),
+    .groups = "drop"
+  )
+knitr::kable(go_coverage, col.names = c("Ontology", "Terms", "Background",
+                                       "Upregulated", "Downregulated"))
+```
+
+BP denotes biological process, CC cellular component and MF molecular function.
+In the original run, 72,747 pairs linked 5,812 genes to 6,225 terms. Coverage
+was lower for downregulated genes (266/291) than for upregulated genes (288/301).
+The 38 significant genes without retained GO terms remain in the DESeq2 tables.
+Coverage measures annotation availability and cannot establish enrichment.
+
+## 5. Export the tables and record software versions
+
+```{r exports}
+# The raw table was saved in section 2. These four exports complete the set.
+write.csv(gomap_clean, file.path(out_dir, "Ensembl_GO_mapping_clean.csv"),
+          row.names = FALSE)
+write.csv(go_reference, file.path(out_dir, "GO_reference_definitions.csv"),
+          row.names = FALSE)
+write.csv(go_coverage, file.path(out_dir, "GO_annotation_coverage.csv"),
+          row.names = FALSE)
+write.csv(excluded_go, file.path(out_dir, "excluded_GO_annotations.csv"),
+          row.names = FALSE)
+
+list.files(out_dir, pattern = "[.]csv$")
+sessionInfo()
+```

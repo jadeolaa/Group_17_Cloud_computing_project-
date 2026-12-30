@@ -1,0 +1,12 @@
+"ontology","regulation","ID","Description","Count","pvalue","p.adjust","p.adjust_all_eligible"
+"BP","Downregulated","GO:0006221","pyrimidine nucleotide biosynthetic process",4,0.00154225903086865,0.0199307320912257,0.0690457504588889
+"BP","Downregulated","GO:0009073","aromatic amino acid biosynthetic process",4,0.0029020834588321,0.0348250015059852,0.120643755217163
+"BP","Downregulated","GO:0006520","amino acid metabolic process",5,0.0031916407051064,0.0357463758971917,0.123835659358128
+"BP","Upregulated","GO:0000023","maltose metabolic process",4,0.0021599250592783,0.0181630061802948,0.0571398356590895
+"BP","Upregulated","GO:0065003","protein-containing complex assembly",6,0.00435430907339932,0.0350237903729945,0.110182951335583
+"BP","Upregulated","GO:0071470","cellular response to osmotic stress",6,0.0059454071593711,0.0458291801868189,0.144176123614749
+"CC","Downregulated","GO:0000324","fungal-type vacuole",25,0.00110251631995667,0.0170890029593284,0.0573308486377467
+"CC","Downregulated","GO:0098552","side of membrane",9,0.00234317278747726,0.029055342564718,0.0974759879590539
+"CC","Upregulated","GO:0005618","cell wall",6,0.00211567711736491,0.0216856904529903,0.0550076050514877
+"CC","Upregulated","GO:0000164","protein phosphatase type 1 complex",4,0.00297459561935645,0.0271018711985809,0.0687462098695712
+"CC","Upregulated","GO:0005576","extracellular region",13,0.00465750505821604,0.0381915414773716,0.0968761052108937

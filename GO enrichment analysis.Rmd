@@ -1,0 +1,12 @@
+---
+title: "GO enrichment analysis"
+output: html_document
+date: "2026-12-29"
+---
+
+
+```{r pressure, echo=FALSE}
+plot(pressure)
+```
+
+Note that the `echo = FALSE` parameter was added to the code chunk to prevent printing of the R code that generated the plot.
