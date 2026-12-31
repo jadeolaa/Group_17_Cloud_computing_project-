@@ -106,7 +106,7 @@ RPKM = count/ gene legnth(kb) / total reads in sample (millions)
 
 ```{r}
 total_millions <- colSums(counts) /1e6 # reads per sample in millions
-length_kb <- gene_length /100
+length_kb <- gene_length /1000
 rpkm <- sweep(counts / length_kb, 2, total_millions, "/" )
 head(rpkm)
 
