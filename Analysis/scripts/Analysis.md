@@ -462,8 +462,7 @@ legend(
   bg = "white"
 )
 ```
-
-![](Analysis_files/figure-gfm/unnamed-chunk-6-1.svg)<!-- -->
+![](../plots/Boxplot.svg) <!-- -->
 
 ## Hierarchial clustering
 
@@ -493,9 +492,8 @@ legend(
   text.col = c("steelblue", "darkorange"),
   bty = "n"
 )
-```
 
-![](Analysis_files/figure-gfm/unnamed-chunk-7-1.svg)<!-- -->
+![](../plots/Hierarchy.svg)<!-- -->
 
 ## PCA
 
@@ -534,7 +532,7 @@ ggplot(
   theme_bw()
 ```
 
-![](Analysis_files/figure-gfm/unnamed-chunk-8-1.svg)<!-- -->
+![](../plots/PCA.svg) <!-- -->
 
 ## DESEQ2
 
@@ -918,8 +916,7 @@ volcano_plot <- ggplot(
 
 print(volcano_plot)
 ```
-
-![](Analysis_files/figure-gfm/unnamed-chunk-10-1.svg)<!-- -->
+![](../plots/Volcano_plot_cellobiose_vs_glucose.svg) <!-- -->
 
 ``` r
 ggsave(
