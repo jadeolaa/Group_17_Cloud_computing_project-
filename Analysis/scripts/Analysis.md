@@ -491,7 +491,8 @@ legend(
   legend = c("glucose (...B)", "cellobiose (...D)"),
   text.col = c("steelblue", "darkorange"),
   bty = "n"
-)
+) 
+```
 
 ![](../plots/Hierarchy.svg)<!-- -->
 
